@@ -19,7 +19,7 @@ public static class PathfindingAlgorithm
         //Create graph from mapData if graph is empty:
         if (graph.Count == 0)
         {
-            BuildGraph(mapData,start,goal);
+            BuildGraph(mapData, start, goal);
         }
 
         List<Vector2Int> path = null;
@@ -138,7 +138,6 @@ public static class PathfindingAlgorithm
             cells[i] = new Cell();
         }
 
-        Vector2Int pos = start;
         int posIndex = startIndex;
 
         cells[posIndex].g = 0;
@@ -154,11 +153,10 @@ public static class PathfindingAlgorithm
             int index = openList.Pop().nodeIndex;
 
             if (closedList[index])
-                continue;
+                closedList[index] = false;
 
             closedList[index] = true;
 
-            Vector2Int vertex = vertices[index];
             List<(int edge, float cost)> edges = graph[index];
 
             for (int con = 0; con < edges.Count; con++)
@@ -167,42 +165,43 @@ public static class PathfindingAlgorithm
 
                 if (vertices[edges[con].edge] == goal)
                 {
-                    cells[conIndex].parent = index;
-
-                    //TracePath
-                    Stack<Vector2Int> path = new();
-                    int curIndex = goalIndex;
-
-                    while (cells[curIndex].parent != curIndex)
-                    {
-                        path.Push(vertices[curIndex]);
-
-                        curIndex = cells[curIndex].parent;
-                    }
-
-                    path.Push(vertices[curIndex]);
-
-                    return path.ToList();
+                    if (cells[conIndex].f > cells[index].f + edges[con].cost)
+                        cells[conIndex].parent = index;
                 }
 
-                if (!closedList[conIndex])
+                float gNew = cells[index].g + edges[con].cost;
+                float hNew = Mathf.Abs(vertices[conIndex].x - goal.x) +
+                    Mathf.Abs(vertices[conIndex].y - goal.y);
+                float fNew = gNew + hNew;
+
+                if (cells[conIndex].f == float.MaxValue || cells[conIndex].f > fNew)
                 {
-                    float gNew = cells[index].g + edges[con].cost;
-                    float hNew = Mathf.Abs(vertices[conIndex].x - goal.x) +
-                        Mathf.Abs(vertices[conIndex].y - goal.y);
-                    float fNew = gNew + hNew;
+                    openList.Push((conIndex, fNew));
 
-                    if (cells[conIndex].f == float.MaxValue || cells[conIndex].f > fNew)
-                    {
-                        openList.Push((conIndex, fNew));
-
-                        cells[conIndex].g = gNew;
-                        cells[conIndex].h = hNew;
-                        cells[conIndex].f = fNew;
-                        cells[conIndex].parent = index;
-                    }
+                    cells[conIndex].g = gNew;
+                    cells[conIndex].h = hNew;
+                    cells[conIndex].f = fNew;
+                    cells[conIndex].parent = index;
                 }
             }
+        }
+
+        if (closedList[goalIndex])
+        {
+            //TracePath
+            Stack<Vector2Int> path = new();
+            int curIndex = goalIndex;
+
+            while (cells[curIndex].parent != curIndex)
+            {
+                path.Push(vertices[curIndex]);
+
+                curIndex = cells[curIndex].parent;
+            }
+
+            path.Push(vertices[curIndex]);
+
+            return path.ToList();
         }
 
         Debug.LogWarning("Failed to find goal");
@@ -228,14 +227,14 @@ public static class PathfindingAlgorithm
                     float cost = mapData.GetVerticalWallCost(x, y);
 
                     if (cost != inf)
-                        edges.Add((GetIndex(new(x - 1, y),mapData.Width), cost));
+                        edges.Add((GetIndex(new(x - 1, y), mapData.Width), cost));
                 }
                 if (y + 1 < mapData.Height)//Up
                 {
                     float cost = mapData.GetHorizontalWallCost(x, y + 1);
 
                     if (cost != inf)
-                        edges.Add((GetIndex(new(x, y + 1),mapData.Width), cost));
+                        edges.Add((GetIndex(new(x, y + 1), mapData.Width), cost));
 
                 }
                 if (x + 1 < mapData.Width)//Right
@@ -243,14 +242,14 @@ public static class PathfindingAlgorithm
                     float cost = mapData.GetVerticalWallCost(x + 1, y);
 
                     if (cost != inf)
-                        edges.Add((GetIndex(new(x + 1, y),mapData.Width), cost));
+                        edges.Add((GetIndex(new(x + 1, y), mapData.Width), cost));
                 }
                 if (y - 1 >= 0)//Down
                 {
                     float cost = mapData.GetHorizontalWallCost(x, y);
 
                     if (cost != inf)
-                        edges.Add((GetIndex(new(x, y - 1),mapData.Width), cost));
+                        edges.Add((GetIndex(new(x, y - 1), mapData.Width), cost));
                 }
                 if (mapData.HasJumpFrom(x, y))
                 {
@@ -258,10 +257,7 @@ public static class PathfindingAlgorithm
                     List<JumpConnection> jumps = mapData.GetJumpsFrom(pos);
                     foreach (JumpConnection j in jumps)
                     {
-                        if (mapData.TryGetJumpCost(pos, j.To, out float cost))
-                        {
-                            edges.Add((GetIndex(j.To,mapData.Width), cost));
-                        }
+                        edges.Add((GetIndex(j.To, mapData.Width), j.Cost));
                     }
                 }
 
@@ -283,7 +279,7 @@ public static class PathfindingAlgorithm
             }
         }
     }
-    
+
     //Small calculation method to help find the index of some vertices in BuildGraph.
     private static int GetIndex(Vector2Int pos, int maxX)
     {
